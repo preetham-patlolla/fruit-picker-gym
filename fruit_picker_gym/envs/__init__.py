@@ -1,1 +1,3 @@
-from fruit_picker_gym.envs.custom_fruit_picker_gym_env import FruitPickerEnv
+from fruit_picker_gym.envs.fruit_picker_env import FruitPickerEnv
+
+__all__ = ["FruitPickerEnv"]

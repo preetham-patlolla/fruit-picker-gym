@@ -169,3 +169,14 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Project artifacts
+*.log
+*.zip
+*.pkl
+.venv/
+.idea/
+build/
+dist/
+*.egg-info/
+__pycache__/

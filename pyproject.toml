@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fruit-picker-gym"
+version = "0.1.0"
+description = "PyBullet Gymnasium environment for a Franka Panda fruit-sorting task"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "gymnasium>=1.0,<2",
+    "stable-baselines3>=2.5,<3",
+    "pybullet>=3.2.5",
+    "numpy>=1.26",
+    "opencv-python>=4.9",
+    "pydantic>=2.10,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["fruit_picker_gym*"]
+
+[tool.setuptools.package-data]
+fruit_picker_gym = ["assets/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,71 +1,48 @@
-# import gymnasium
-# import fruit_picker_gym
-#
-# from stable_baselines3 import PPO
-#
-# from stable_baselines3.common.env_checker import check_env
-#
-# from process import ProcessFrame84
-# from process import ImageToPyTorch
-# from process import NormalizeObservation
-# from process import NormalizeReward
-#
-# def main() -> None:
-#
-#
-#     env = gymnasium.make('fruitpicker-env-01', max_episode_steps=2048)
-#     env = ProcessFrame84(env)
-#     env = ImageToPyTorch(env)
-#     # env = NormalizeObservation(env)
-#     env = NormalizeReward(env)
-#     check_env(env, warn=True)
-#     obs_ = env.reset()
-#
-#
-#     model = PPO("CnnPolicy", env, batch_size=64, verbose=1, device="cuda", policy_kwargs=dict(normalize_images=False), n_steps=4096)
-#
-#     model.learn(total_timesteps=2000000)
-#
-#     # Save the trained model
-#     model.save("fruit_picker_model")
-#
-# if __name__ == '__main__':
-#     main()
-
+"""Command line entry point for training and evaluating the fruit picker policy."""
 
 import argparse
-import json
-import os
+import logging
+from pathlib import Path
 
+from config import Config
 from trainer import Trainer
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description='Processing configuration for training the fruit picker robot')
-    parser.add_argument('-c', '--config_json',
-                        type=str, help='path to the json file containing the configuration parameters',
-                        required=True)
-    args = vars(parser.parse_args())
-    json_path: str = args['config_json']
 
-    print(f"Args = {args}")
-    print(f"json path = {json_path}")
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Train or evaluate a PPO fruit picker policy.")
+    parser.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
+    parser.add_argument("--log-file", type=Path, help="Also write logs to this file")
+    commands = parser.add_subparsers(dest="command", required=True)
 
-    if not os.path.exists(json_path):
-        raise Exception(f"Invalid path for the config json: {json_path}")
+    train = commands.add_parser("train", help="Train a policy and save it to checkpoint_path")
+    train.add_argument("-c", "--config", type=Path, required=True, help="Path to the JSON config")
 
-    if not ".json" in json_path:
-        raise Exception(f"Entered path {json_path} is not a json. Only json files are accepted")
-
-    with open(json_path, 'r') as file:
-        config_json = json.load(file)
-
-    try:
-        robot_trainer = Trainer.model_validate_json(json.dumps(config_json))
-        success_message = robot_trainer.train
-        print(f"{success_message}")
-    except Exception as e:
-        raise Exception(f"Operation failed: {e}")
+    evaluate = commands.add_parser("eval", help="Evaluate the policy saved at checkpoint_path")
+    evaluate.add_argument("-c", "--config", type=Path, required=True, help="Path to the JSON config")
+    evaluate.add_argument("--episodes", type=int, default=5)
+    evaluate.add_argument("--gui", action="store_true", help="Open the PyBullet GUI while evaluating")
+    return parser.parse_args(argv)
 
 
-if __name__ == '__main__':
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    if args.log_file:
+        handlers.append(logging.FileHandler(args.log_file))
+    logging.basicConfig(
+        level=args.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s", handlers=handlers
+    )
+
+    trainer = Trainer(Config.from_json(args.config))
+    if args.command == "train":
+        trainer.train()
+    else:
+        result = trainer.evaluate(n_episodes=args.episodes, gui=args.gui)
+        print(
+            f"episodes={len(result.episodes)} mean_reward={result.mean_reward:.2f} "
+            f"std_reward={result.std_reward:.2f} success_rate={result.success_rate:.2f}"
+        )
+
+
+if __name__ == "__main__":
     main()
